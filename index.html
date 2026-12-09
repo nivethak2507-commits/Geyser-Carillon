@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>G0732 – Geyser Carillon | 2D Horror Puzzle Game</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%230b1018'/%3E%3Cpath d='M32 10c-9 0-14 7-14 17v11l-5 7h38l-5-7V27c0-10-5-17-14-17z' fill='%23b48a4e' stroke='%235eead4' stroke-width='3'/%3E%3Ccircle cx='32' cy='51' r='5' fill='%235eead4'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <div id="game-shell">
+    <!-- Game Frame -->
+    <div id="canvas-wrapper">
+      <!-- Playable 16:9 Stage (never overlapped by bottom instruction bar) -->
+      <div id="playfield-stage">
+        <canvas id="gameCanvas" width="1280" height="720"></canvas>
+
+        <!-- In-Game Top HUD -->
+        <div id="hud" class="hidden" aria-live="polite">
+          <div class="hud-top">
+            <!-- Left: Level, Health, Friction -->
+            <div class="hud-panel hud-left">
+              <div class="hud-level-row">
+                <span id="hud-level-badge" class="badge badge-easy">LVL 1 • EASY</span>
+                <span id="hud-level-name" class="hud-title">The Silent Basin</span>
+              </div>
+              <div class="hud-health-row">
+                <span class="hud-label">VITALS</span>
+                <div class="health-bar-track">
+                  <div id="hud-health-fill" class="health-bar-fill" style="width: 100%"></div>
+                </div>
+                <span id="hud-health-text" class="hud-mono">3 / 3</span>
+              </div>
+              <div class="hud-friction-row">
+                <span class="hud-label">CHAMBER</span>
+                <span id="hud-friction-pill" class="friction-pill friction-normal">NORMAL GRIP</span>
+              </div>
+            </div>
+
+            <!-- Center: Eruption Timer, Puzzle Progress, Status -->
+            <div class="hud-panel hud-center">
+              <div class="eruption-row">
+                <span class="eruption-icon" aria-hidden="true">⚠</span>
+                <span class="hud-label">ERUPTION</span>
+                <div class="pressure-track">
+                  <div id="hud-pressure-fill" class="pressure-fill" style="width: 0%"></div>
+                </div>
+                <span id="hud-timer" class="hud-mono timer-safe">CALM</span>
+              </div>
+              <div class="puzzle-row">
+                <span id="hud-puzzle-progress" class="hud-mono">BELLS: 0 / 3 • GATES: 0 / 1</span>
+              </div>
+              <div id="hud-objective" class="hud-objective">
+                STATUS: CARILLON LOCKED
+              </div>
+            </div>
+
+            <!-- Right: Quick Controls -->
+            <div class="hud-panel hud-right">
+              <button id="btn-hud-sound" class="icon-btn" title="Toggle Sound" aria-label="Toggle Sound">🔊</button>
+              <button id="btn-hud-touch" class="icon-btn" title="Toggle On-Screen Controls" aria-label="Toggle Touch Controls">🎮</button>
+              <button id="btn-hud-restart" class="icon-btn" title="Restart Level" aria-label="Restart Level">↻</button>
+              <button id="btn-hud-pause" class="icon-btn" title="Pause (ESC)" aria-label="Pause Game">⏸</button>
+            </div>
+          </div>
+
+          <!-- Top-docked Sequence & Event Feedback (never in middle of gameplay) -->
+          <div class="hud-sub-row">
+            <div id="carillon-sequence-hud" class="carillon-seq-bar hidden">
+              <span class="seq-label">CARILLON SEQUENCE:</span>
+              <div id="carillon-seq-nodes" class="seq-nodes"></div>
+            </div>
+            <div id="feedback-banner" class="feedback-banner hidden"></div>
+          </div>
+        </div>
+
+        <!-- On-Screen Touch / Mouse Controls -->
+        <div id="touch-controls" class="hidden">
+          <div class="touch-left">
+            <button id="touch-btn-left" class="touch-btn dir-btn" aria-label="Move Left">◀</button>
+            <button id="touch-btn-right" class="touch-btn dir-btn" aria-label="Move Right">▶</button>
+          </div>
+
+          <div id="touch-bells" class="touch-bells">
+            <button class="touch-btn bell-btn" data-bell="1">1</button>
+            <button class="touch-btn bell-btn" data-bell="2">2</button>
+            <button class="touch-btn bell-btn" data-bell="3">3</button>
+            <button class="touch-btn bell-btn" data-bell="4">4</button>
+            <button class="touch-btn bell-btn" data-bell="5">5</button>
+          </div>
+
+          <div class="touch-right">
+            <button id="touch-btn-interact" class="touch-btn action-btn" aria-label="Interact">E</button>
+            <button id="touch-btn-jump" class="touch-btn jump-btn" aria-label="Jump">▲</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Fixed Bottom Instruction Bar (outside playable canvas) -->
+      <div id="bottom-instruction-bar" class="bottom-instruction-bar hidden" aria-live="polite">
+        <span id="instruction-badge" class="instruction-badge">GUIDE</span>
+        <span id="instruction-text" class="instruction-text">
+          Move with [A/D] or Arrows, jump with [W/Space], and reach the Carillon ahead.
+        </span>
+      </div>
+
+      <!-- MAIN MENU OVERLAY -->
+      <section id="menu-screen" class="overlay-screen">
+        <div class="menu-card">
+          <div class="project-tag">PROJECT G0732 • ACOUSTIC HORROR PUZZLE</div>
+          <h1 class="game-title">GEYSER CARILLON</h1>
+          <p class="game-subtitle">
+            Strike the ancient steam-tuned bells. Unlock the acoustic gates.<br />
+            Escape the geothermal abyss before the caldera erupts.
+          </p>
+
+          <div class="menu-buttons">
+            <button id="btn-play" class="btn btn-primary">PLAY GAME</button>
+            <button id="btn-level-select" class="btn btn-secondary">LEVEL SELECTION</button>
+            <button id="btn-how-to-play" class="btn btn-secondary">HOW TO PLAY</button>
+            <button id="btn-menu-sound" class="btn btn-ghost">SOUND: ON</button>
+          </div>
+
+          <div class="menu-footer">
+            <span>Controls: A/D or Arrows to Move • W/Space to Jump • E to Interact • 1–5 to Strike Bells • ESC to Pause</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- LEVEL SELECTION OVERLAY -->
+      <section id="level-select-screen" class="overlay-screen hidden">
+        <div class="modal-card modal-wide">
+          <div class="modal-header">
+            <h2>SELECT EXPEDITION SECTOR</h2>
+            <button id="btn-close-levels" class="btn btn-ghost btn-sm">← BACK</button>
+          </div>
+          <div id="level-cards-container" class="level-grid"></div>
+        </div>
+      </section>
+
+      <!-- HOW TO PLAY OVERLAY -->
+      <section id="how-to-play-screen" class="overlay-screen hidden">
+        <div class="modal-card modal-wide">
+          <div class="modal-header">
+            <h2>SURVIVAL &amp; CARILLON MANUAL</h2>
+            <button id="btn-close-howto" class="btn btn-ghost btn-sm">← BACK</button>
+          </div>
+          <div class="howto-grid">
+            <div class="howto-block">
+              <h3>⌨️ KEYBOARD &amp; TOUCH CONTROLS</h3>
+              <ul>
+                <li><strong>A / D</strong> or <strong>← / →</strong> — Move left &amp; right</li>
+                <li><strong>W / Space / ↑</strong> — Jump across platforms</li>
+                <li><strong>E</strong> — Inspect Carillon (plays sequence clue) &amp; toggle Friction Switches</li>
+                <li><strong>1 – 5</strong> — Strike tuned bells when in Carillon range</li>
+                <li><strong>ESC</strong> — Pause / Resume game</li>
+                <li><strong>🎮 Icon</strong> — Toggle on-screen touch buttons anytime</li>
+              </ul>
+            </div>
+            <div class="howto-block">
+              <h3>🔔 VENT-STEAM CARILLONS</h3>
+              <ul>
+                <li>Stand near a brass <strong>Carillon Console</strong> and press <strong>E</strong> to trigger its acoustic playback.</li>
+                <li>Watch the glowing bells and listen to their pitch order.</li>
+                <li>Strike the bells in exact order using keys <strong>1–5</strong> (or touch buttons).</li>
+                <li>Striking a wrong bell triggers a dissonant shock and resets that puzzle!</li>
+              </ul>
+            </div>
+            <div class="howto-block">
+              <h3>⚙ HAZARDS &amp; FRICTION SWITCHES</h3>
+              <ul>
+                <li><strong>Steam Vents:</strong> Glow amber and hiss before releasing lethal steam jets.</li>
+                <li><strong>Friction Switches:</strong> Toggle chambers between <strong>HIGH FRICTION</strong> (heavy grip) and <strong>ZERO FRICTION</strong> (slick sliding momentum).</li>
+                <li><strong>Eruption Pressure:</strong> Solve the gates and reach the glowing <strong>EXIT</strong> before the timer hits zero!</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- PAUSE OVERLAY -->
+      <section id="pause-screen" class="overlay-screen hidden">
+        <div class="modal-card modal-narrow">
+          <div class="project-tag">CHAMBER SUSPENDED</div>
+          <h2>PAUSED</h2>
+          <div class="menu-buttons">
+            <button id="btn-resume" class="btn btn-primary">RESUME</button>
+            <button id="btn-pause-restart" class="btn btn-secondary">RESTART LEVEL</button>
+            <button id="btn-pause-sound" class="btn btn-ghost">SOUND: ON</button>
+            <button id="btn-pause-menu" class="btn btn-danger-outline">MAIN MENU</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- LEVEL COMPLETED OVERLAY -->
+      <section id="level-complete-screen" class="overlay-screen hidden">
+        <div class="modal-card modal-narrow">
+          <div class="project-tag success-tag">ACOUSTIC ESCAPE VERIFIED</div>
+          <h2 class="title-success">LEVEL COMPLETED</h2>
+          <div class="stats-box">
+            <div class="stat-row">
+              <span>Sector</span>
+              <strong id="lc-level-name">—</strong>
+            </div>
+            <div class="stat-row">
+              <span>Completion Time</span>
+              <strong id="lc-time">—</strong>
+            </div>
+            <div class="stat-row">
+              <span>Best Time</span>
+              <strong id="lc-best-time">—</strong>
+            </div>
+            <div class="stat-row">
+              <span>Remaining Vitals</span>
+              <strong id="lc-health">—</strong>
+            </div>
+          </div>
+          <div class="menu-buttons">
+            <button id="btn-next-level" class="btn btn-primary">NEXT LEVEL →</button>
+            <button id="btn-lc-replay" class="btn btn-secondary">REPLAY LEVEL</button>
+            <button id="btn-lc-menu" class="btn btn-ghost">MAIN MENU</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- GAME OVER OVERLAY -->
+      <section id="game-over-screen" class="overlay-screen hidden">
+        <div class="modal-card modal-narrow">
+          <div class="project-tag danger-tag">SIGNAL LOST • G0732</div>
+          <h2 class="title-danger">GAME OVER</h2>
+          <p id="game-over-reason" class="game-over-reason">
+            Consumed by the geothermal vents.
+          </p>
+          <div class="menu-buttons">
+            <button id="btn-try-again" class="btn btn-danger">TRY AGAIN</button>
+            <button id="btn-go-menu" class="btn btn-ghost">MAIN MENU</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- FINAL VICTORY OVERLAY -->
+      <section id="victory-screen" class="overlay-screen hidden">
+        <div class="modal-card modal-wide">
+          <div class="project-tag success-tag">ALL SECTORS CLEARED • G0732</div>
+          <h2 class="title-success">FINAL VICTORY</h2>
+          <p class="game-subtitle">
+            You mastered the ancient vent-steam carillons and escaped the collapsing geothermal abyss before the final eruption!
+          </p>
+          <div id="victory-summary" class="stats-box"></div>
+          <div class="menu-buttons row-buttons">
+            <button id="btn-victory-replay" class="btn btn-primary">PLAY AGAIN (LVL 1)</button>
+            <button id="btn-victory-menu" class="btn btn-secondary">MAIN MENU</button>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <script defer src="js/audio.js"></script>
+  <script defer src="js/levels.js"></script>
+  <script defer src="js/physics.js"></script>
+  <script defer src="js/renderer.js"></script>
+  <script defer src="js/ui.js"></script>
+  <script defer src="js/game.js"></script>
+</body>
+</html>
