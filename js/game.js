@@ -38,6 +38,7 @@
       this.ui.showScreen('menu');
 
       requestAnimationFrame((ts) => this._loop(ts));
+      
     }
 
     _bindUIEvents() {
